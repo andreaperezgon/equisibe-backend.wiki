@@ -1,44 +1,26 @@
 # Descripción y tecnologías
 
-[Volver al índice](Home)
+Revisión del **28 de octubre de 2026** sobre el código local de las ramas de desarrollo. No se afirma que los cambios estén integrados en main o publicados en GitHub.
 
-El backend es el servidor de Equisibé. Recibe las peticiones de la web, comprueba que sean válidas, aplica las reglas y guarda los datos.
+El backend es la API de Equisibé: centraliza acceso, catálogo, cuenta, compras, pedidos, devoluciones y administración. Aplica los permisos y calcula los importes que utiliza el frontend.
 
-Por ejemplo: al preparar una compra, comprueba las prendas, la talla, la cantidad, la dirección y el precio. El precio calculado en el navegador no se utiliza como importe definitivo.
+| Tecnología | Versión/configuración | Función |
+|---|---|---|
+| Java | 21 | Lenguaje y plataforma |
+| Spring Boot | 4.1.1 | Aplicación y configuración |
+| Spring Web MVC | Gestionado por Boot | Controladores REST |
+| Spring Security / OAuth2 Client | Gestionado por Boot | Sesión, CSRF, roles y Google/OIDC |
+| Spring Data JPA / Hibernate | Gestionado por Boot | Persistencia y transacciones |
+| MySQL | 8.4 en Compose | Base de desarrollo |
+| H2 | Dependencia del proyecto | Base en memoria para pruebas |
+| Spring Mail | Gestionado por Boot | SMTP de contacto y recuperación |
+| Stripe Java | 34.0.0 | Checkout y avisos en modo prueba |
+| JUnit / Mockito / MockMvc | Gestionados por Boot | Pruebas unitarias e integración |
+| JaCoCo | 0.8.16 | Cobertura |
+| Maven / Surefire | Surefire 3.5.6 | Construcción y ejecución de pruebas |
 
-## Tecnologías
+## Funciones entregadas
 
-| Tecnología | Para qué se usa |
-|---|---|
-| Java 21 | Lenguaje del servidor |
-| Spring Boot 4.1.1 | Arranque y configuración de la aplicación |
-| Spring MVC | Rutas HTTP que utiliza la web |
-| Spring Security | Sesiones y permisos |
-| Bean Validation | Validar los datos recibidos |
-| Spring Data JPA y Hibernate | Trabajar con la base desde clases Java |
-| MySQL 8.4 | Guardar los datos de la aplicación |
-| Docker Compose | Ejecutar MySQL en desarrollo |
-| Stripe Java 34.0.0 | Crear pagos en entorno de prueba |
-| JUnit y Mockito | Comprobar código de forma automática |
-| H2 | Base temporal para pruebas |
+Registro/sesión, Google, recuperación de contraseña, catálogo y tallas, favoritos, direcciones, validación de cesta/checkout, pedidos y Stripe de prueba. Administración de catálogo, fotos, stock, rebajas, preparación/envío, devoluciones, promociones y cierre de tienda. Contacto entrega correo al taller.
 
-Las dependencias y su configuración se encuentran en pom.xml.
-
-## Qué gestiona
-
-Cuentas, contacto, productos, stock por talla, rebajas, imágenes, direcciones, favoritos, compra, pedidos, pagos de prueba, anuncios y cierre de Tienda.
-
-## Roles
-
-- CUSTOMER: operaciones de cliente y datos propios.
-- ADMIN: administración de productos, pedidos, anuncios y configuración de Tienda.
-
-El registro público no permite elegir ADMIN. El rol se asigna de forma controlada. No hay contraseñas ni cuentas personales publicadas en esta wiki.
-
-## Límites de la versión
-
-Se trabaja con España, moneda EUR y Stripe en pruebas. Los códigos previstos son EQUISIBE10 y EQUISIBE20.
-
-El stock se valida, pero todavía no se reserva ni se reduce automáticamente al pagar. El panel actual permite ajustar las cantidades manualmente.
-
-La configuración local no se considera preparada para ventas reales sin una revisión adicional.
+Las devoluciones permiten solicitar y gestionar unidades de un pedido; no ejecutan reembolso automático ni cambio de talla. La cesta persiste en el navegador por cuenta, no en una tabla del backend. El despliegue público es una fase separada del cierre funcional.

@@ -1,50 +1,32 @@
-# Mantenimiento y pendientes
+# Mantenimiento y cierre
 
-[Volver al índice](Home)
+## Datos y archivos
 
-## Datos que se deben conservar
+El volumen equisibe_mysql_data conserva MySQL. uploads/products conserva las imágenes subidas, fuera de Git; respaldar ambas cosas. Guardar solo la base no conserva las fotos. No borrar el volumen con down -v para reiniciar un servicio normal.
 
-- Base MySQL: volumen equisibe_mysql_data.
-- Imágenes: uploads/products o la carpeta configurada.
-- Configuración privada necesaria para recuperar el entorno.
+Las imágenes estáticas de la web pertenecen al build del frontend. Las URL guardadas en productos no contienen los bytes de las imágenes.
 
-Git no incluye la base ni las imágenes subidas. Una copia del código no sustituye sus copias de seguridad.
+## Operación
 
-target contiene archivos generados. uploads contiene imágenes y no se debe borrar como una limpieza de compilación.
-
-backend-startup.log es un registro, no código. Un ZIP solo se elimina si no es la única copia que se quiere conservar.
-
-## Problemas habituales
-
-| Problema | Qué revisar |
+| Síntoma | Comprobación |
 |---|---|
-| No arranca | Error de la terminal, Java, Docker, MySQL y puerto 8080 |
-| Fallo después de recompilar | Detener y arrancar una sola instancia con clean |
-| Stripe devuelve 401 | Reautorizar y arrancar el listener |
-| Webhook devuelve 503 | Revisar el secreto whsec_ del proceso y reiniciar |
-| Pago en Stripe pero pedido pendiente | Revisar el evento real; no pagar otra vez |
-| Catálogo o checkout devuelve 503 | Comprobar /api/shop/status |
-| Imagen no visible | Revisar ruta y archivo en uploads |
-| Cambio de rol no aparece | Cerrar sesión y volver a entrar |
+| Puerto 8080 ocupado | Detener el backend anterior; no superponer normal y test,e2e |
+| MySQL no conecta | Docker, puerto 3306 y volumen/configuración |
+| Error al iniciar Stripe/reconciliación | Clave de pruebas, conectividad y listener si se validan pagos |
+| Contacto/recuperación no envían | APP_MAIL_ENABLED, SMTP y variables recibidas por el proceso |
+| Google no inicia | Perfil google, cliente, secreto y URI autorizada exacta |
+| Código bloqueado | Habilitación y popup activo con el mismo código |
+| Cantidad/estado rechazado | Revisar respuesta 400/409 y operación permitida |
+| Cobertura vacía o clases diferentes | Ejecutar clean verify al terminar procesos anteriores |
 
-No se debe marcar un pedido como pagado para ocultar un fallo del webhook: antes hay que comprobar el pago real.
+## Alcance cerrado
 
-## Pendiente
+La entrega incluye devoluciones y seguimiento; no reembolso automático. No hay cambio de talla ni vinculación manual de Google implementados como funciones adicionales. La tienda reabre manualmente tras la cuenta atrás.
 
-- Acceso con Google.
-- Recuperación de contraseña por correo.
-- Reserva o reducción automática de stock al comprar.
-- Más pruebas de administración, imágenes, anuncios y cierre.
-- Migraciones y configuración de producción.
-- Revisión de pagos reales, almacenamiento y copias.
-- Gestión completa de cancelaciones, expiraciones y devoluciones.
+## Antes de desplegar
 
-Crear nuevos códigos o configurar su vigencia se deja para más adelante. Restringir usuarios se ha quitado del alcance actual.
+La entrega local no equivale a publicación. Configurar HTTPS, dominios, URL y callbacks (incluida la redirección fija de GoogleLoginHandler), cookies/CORS, secretos, almacenamiento persistente y copias verificadas. Sustituir credenciales locales, separar entornos y planificar migraciones de esquema en lugar de confiar en ddl-auto=update.
 
-## Trabajo con Git
+Stripe actual está limitado a pruebas. El correo de dominio propio y el proveedor de alojamiento no están contratados como parte de esta entrega. Completar la información de privacidad según los servicios elegidos. No se afirma cumplimiento legal completo por tener una página de política.
 
-Un commit guarda una versión local. Push la envía a GitHub. Fusionar una rama incorpora su trabajo en otra. Desplegar pone la aplicación en un entorno donde se pueda utilizar.
-
-Antes de publicar: revisar cambios, ejecutar pruebas, comprobar que no hay secretos y actualizar la documentación afectada.
-
-La wiki tiene su propio repositorio .wiki.git y sus propios commits.
+Documentación, fuentes e informes tienen finalidades distintas: conservar los fuentes de pruebas y estas guías; regenerar target/coverage cuando sea necesario. Los commits, push y merge los realiza la persona responsable.

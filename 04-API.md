@@ -1,235 +1,143 @@
-# API: comunicación con el servidor
+# API del backend
 
-[Volver al índice](Home)
+Revisión del **28 de octubre de 2026** sobre el código local de las ramas de desarrollo. No se afirma que los cambios estén integrados en main o publicados en GitHub.
 
-La API local empieza por http://localhost:8080/api.
+Base local: http://localhost:8080. JSON para peticiones habituales y multipart para subir fotos. Todas las escrituras requieren CSRF salvo el webhook firmado de Stripe. El cierre de tienda puede impedir operaciones nuevas aunque exista permiso.
 
-Una ruta o endpoint es una dirección que recibe una petición. El método indica la operación:
+## Rutas extraídas de los controladores
 
-- GET: consultar.
-- POST: crear o ejecutar una acción.
-- PUT: actualizar.
-- DELETE: eliminar.
+| Método | Ruta | Acceso | Controlador |
+|---|---|---|---|
+| GET | /api/admin/orders | ADMIN | AdminOrderController |
+| GET | /api/admin/orders/{orderId} | ADMIN | AdminOrderController |
+| PUT | /api/admin/orders/{orderId}/status | ADMIN | AdminOrderController |
+| GET | /api/admin/products | ADMIN | AdminProductController |
+| GET | /api/admin/products/{productId} | ADMIN | AdminProductController |
+| POST | /api/admin/products | ADMIN | AdminProductController |
+| PUT | /api/admin/products/{productId} | ADMIN | AdminProductController |
+| PUT | /api/admin/products/{productId}/active | ADMIN | AdminProductController |
+| PUT | /api/admin/products/{productId}/stock | ADMIN | AdminProductController |
+| PUT | /api/admin/products/{productId}/sale | ADMIN | AdminProductController |
+| GET | /api/admin/returns | ADMIN | AdminReturnController |
+| PUT | /api/admin/returns/{id}/status | ADMIN | AdminReturnController |
+| GET | /api/auth/csrf | Público con CSRF en escrituras | AuthController |
+| POST | /api/auth/register | Público con CSRF en escrituras | AuthController |
+| POST | /api/auth/login | Público con CSRF en escrituras | AuthController |
+| GET | /api/auth/me | Sesión y propiedad cuando corresponda | AuthController |
+| POST | /api/cart/validate | Sesión y propiedad cuando corresponda | CartController |
+| POST | /api/checkout/validate | Sesión y propiedad cuando corresponda | CheckoutController |
+| POST | /api/contacts | Público con CSRF en escrituras | ContactController |
+| GET | /api/favorites | Sesión y propiedad cuando corresponda | FavoriteController |
+| PUT | /api/favorites/{productId} | Sesión y propiedad cuando corresponda | FavoriteController |
+| DELETE | /api/favorites/{productId} | Sesión y propiedad cuando corresponda | FavoriteController |
+| GET | /api/orders | Sesión y propiedad cuando corresponda | OrderController |
+| POST | /api/orders | Sesión y propiedad cuando corresponda | OrderController |
+| GET | /api/orders/{orderId} | Sesión y propiedad cuando corresponda | OrderController |
+| POST | /api/auth/forgot-password | Público con CSRF en escrituras | PasswordResetController |
+| POST | /api/auth/reset-password | Público con CSRF en escrituras | PasswordResetController |
+| GET | /api/popups/active | Público con CSRF en escrituras | PopupController |
+| GET | /api/admin/popups | ADMIN | PopupController |
+| POST | /api/admin/popups | ADMIN | PopupController |
+| PUT | /api/admin/popups/{id} | ADMIN | PopupController |
+| PUT | /api/admin/popups/{id}/active | ADMIN | PopupController |
+| DELETE | /api/admin/popups/{id} | ADMIN | PopupController |
+| POST | /api/admin/popups/examples | ADMIN | PopupController |
+| GET | /api/products | Público con CSRF en escrituras | ProductController |
+| GET | /api/products/{id} | Público con CSRF en escrituras | ProductController |
+| POST | /api/admin/product-images | ADMIN | ProductImageController |
+| GET | /api/product-images/{filename} | Público con CSRF en escrituras | ProductImageController |
+| GET | /api/orders/{orderId}/returns | Sesión y propiedad cuando corresponda | ReturnRequestController |
+| POST | /api/orders/{orderId}/returns | Sesión y propiedad cuando corresponda | ReturnRequestController |
+| GET | /api/addresses | Sesión y propiedad cuando corresponda | ShippingAddressController |
+| GET | /api/addresses/{id} | Sesión y propiedad cuando corresponda | ShippingAddressController |
+| POST | /api/addresses | Sesión y propiedad cuando corresponda | ShippingAddressController |
+| PUT | /api/addresses/{id} | Sesión y propiedad cuando corresponda | ShippingAddressController |
+| GET | /api/shop/status | Público con CSRF en escrituras | ShopSettingsController |
+| PUT | /api/admin/shop/settings | ADMIN | ShopSettingsController |
+| POST | /api/orders/{orderId}/checkout-session | Sesión y propiedad cuando corresponda | StripeCheckoutController |
+| POST | /api/payments/stripe/webhook | Firma Stripe | StripeWebhookController |
 
-Los datos se envían normalmente en JSON. Las imágenes usan FormData y el webhook recibe el cuerpo original de Stripe.
+## Rutas de Spring Security
 
-## Sesión y token CSRF
-
-La sesión utiliza una cookie llamada JSESSIONID. Para enviarla con Axios se usa withCredentials: true.
-
-Antes de modificar datos:
-
-1. Pedir GET /auth/csrf.
-2. Conservar la cookie.
-3. Usar la cabecera indicada por headerName y el valor token.
-4. Enviar la operación desde la misma sesión.
-
-El token CSRF ayuda a evitar que otra página envíe acciones no deseadas con nuestra sesión. Tras iniciar sesión se solicita uno nuevo.
-
-Registro, login y contacto son públicos, pero también requieren CSRF. El webhook no usa CSRF: comprueba la firma de Stripe.
-
-## Cuentas y contacto
-
-| Método | Ruta | Uso |
+| Método | Ruta | Función |
 |---|---|---|
-| GET | /auth/csrf | Obtener token CSRF |
-| POST | /auth/register | Registrar cliente |
-| POST | /auth/login | Iniciar sesión |
-| GET | /auth/me | Consultar la cuenta actual |
-| POST | /auth/logout | Cerrar sesión |
-| POST | /contacts | Guardar consulta de contacto |
+| POST | /api/auth/logout | Cierra sesión y elimina JSESSIONID; exige CSRF |
+| GET | /oauth2/authorization/google | Inicia OAuth con el perfil google configurado |
+| GET | /login/oauth2/code/google | Callback exacto autorizado en Google |
 
-Registro: name, email y password. La contraseña admite de 8 a 64 caracteres.
+/api/admin/e2e/orders es un endpoint de fixtures exclusivamente del código de pruebas, no una API de producción.
 
-Login: email y password. Contacto: name, email y message.
+## Sesión y CSRF
 
-Registro y contacto devuelven 201 cuando se crean. Login y logout devuelven 204 cuando terminan correctamente.
+1. GET /api/auth/csrf manteniendo las cookies.
+2. Enviar la cabecera indicada por la respuesta junto al JSON de escritura.
+3. POST /api/auth/login con email y password; conservar la cookie.
+4. Obtener un CSRF actualizado tras iniciar sesión.
+5. GET /api/auth/me consulta la cuenta. Logout responde 204.
 
-## Catálogo y datos del cliente
+No enviar identificadores de otro usuario esperando que el servidor los acepte: cada servicio comprueba la propiedad.
 
-| Método | Ruta | Uso |
-|---|---|---|
-| GET | /products | Listar prendas activas |
-| GET | /products/{id} | Consultar una prenda activa |
-| GET | /product-images/{filename} | Mostrar una imagen subida |
-| GET | /favorites | Listar favoritos propios |
-| PUT | /favorites/{productId} | Añadir favorito |
-| DELETE | /favorites/{productId} | Quitar favorito |
-| GET | /addresses | Listar direcciones propias |
-| GET | /addresses/{id} | Consultar dirección propia |
-| POST | /addresses | Crear dirección |
-| PUT | /addresses/{id} | Editar dirección propia |
+## Ejemplos de cuerpos
 
-Catálogo e imágenes son públicos. Direcciones y favoritos requieren sesión; las modificaciones requieren CSRF.
+### Compra y creación de pedido
 
-El catálogo devuelve price como precio efectivo y originalPrice como precio anterior cuando existe una rebaja válida.
-
-Dirección: recipientName, phone, addressLine1, addressLine2, city, province, postalCode y countryCode. addressLine2 y province son opcionales. El país admitido es ES y el código postal tiene cinco cifras.
-
-## Cesta, checkout y pedidos
-
-Checkout es el paso final donde se comprueban la dirección y los importes antes de pagar.
-
-| Método | Ruta | Uso |
-|---|---|---|
-| POST | /cart/validate | Comprobar productos, tallas, stock e importes |
-| POST | /checkout/validate | Comprobar compra y código |
-| GET | /orders | Consultar pedidos propios |
-| GET | /orders/{id} | Consultar un pedido propio |
-| POST | /orders | Crear pedido pendiente |
-| POST | /orders/{id}/checkout-session | Preparar pago en Stripe |
-
-Estas rutas requieren sesión. Las operaciones POST requieren CSRF.
-
-Ejemplo de petición para comprobar compra o crear un pedido:
-
-~~~json
+```json
 {
   "shippingAddressId": 1,
-  "items": [
-    { "productId": 1, "size": "S", "quantity": 1 }
-  ],
+  "items": [{"productId": 1, "size": "S", "quantity": 1}],
   "promoCode": "EQUISIBE10"
 }
-~~~
+```
 
-Los identificadores son ejemplos: deben existir y pertenecer a la cuenta cuando corresponda. promoCode es opcional. Para /cart/validate solo se envía items.
+POST /api/checkout/validate calcula sin crear/cobrar. POST /api/orders crea el pedido pendiente y devuelve 201 con id y Location. GET /api/orders/{orderId} consulta su estado. La cesta tiene entre 1 y 100 líneas y promoCode admite hasta 40 caracteres. Los identificadores del ejemplo deben sustituirse por datos de la cuenta.
 
-La comprobación devuelve shippingAddress y cart. En cart se incluyen:
+POST /api/orders/{orderId}/checkout-session abre el circuito de Stripe del pedido del propietario. La firma del webhook, no el retorno del navegador, permite confirmar el pago.
 
-- valid: si la cesta es válida.
-- items e issues: líneas e incidencias.
-- subtotal, shippingCost y total: subtotal, envío y total.
-- promoCode y discountAmount: código y ahorro.
-- originalSubtotal: subtotal antes del código.
-- currency: moneda.
+### Solicitud de devolución
 
-Las incidencias pueden ser PRODUCT_UNAVAILABLE, INVALID_SIZE o INSUFFICIENT_STOCK. Si valid es false no debe continuarse al pago.
-
-Crear un pedido devuelve 201 con su id. Preparar el pago devuelve sessionId y url. El frontend solo acepta redirección HTTPS a checkout.stripe.com.
-
-## Productos de administración
-
-Todas estas rutas requieren ADMIN. Las modificaciones también requieren CSRF.
-
-| Método | Ruta | Uso |
-|---|---|---|
-| GET | /admin/products | Listar prendas activas y retiradas |
-| GET | /admin/products/{id} | Consultar prenda |
-| POST | /admin/products | Crear prenda |
-| PUT | /admin/products/{id} | Editar datos |
-| PUT | /admin/products/{id}/active | Retirar o reactivar |
-| PUT | /admin/products/{id}/stock | Cambiar unidades por talla |
-| PUT | /admin/products/{id}/sale | Establecer o quitar rebaja |
-| POST | /admin/product-images | Subir imagen |
-
-Crear o editar requiere name, description, price, imageUrl y category.
-
-Retirar o reactivar:
-
-~~~json
-{ "active": false }
-~~~
-
-Cambiar stock:
-
-~~~json
-{ "stockBySize": { "S": 5, "M": 4, "L": 2, "XL": 0 } }
-~~~
-
-Se envían todas las tallas actuales con enteros no negativos. En productos de talla única se envía únicamente TU. Esta operación no cambia el tipo de tallas de la prenda.
-
-Establecer rebaja:
-
-~~~json
-{ "salePrice": 39.90 }
-~~~
-
-Para quitarla se envía salePrice: null. Debe ser mayor que cero y menor que el precio habitual.
-
-La respuesta administrativa usa price para el precio habitual y salePrice para la rebaja.
-
-La subida usa el campo multipart file. Admite JPG y PNG de hasta 10 MB y 16 megapíxeles. Devuelve imageUrl. Con FormData no se fija Content-Type manualmente: el navegador completa la cabecera.
-
-## Pedidos de administración
-
-| Método | Ruta | Uso |
-|---|---|---|
-| GET | /admin/orders | Listar pedidos pagados y en preparación, envío o entrega |
-| GET | /admin/orders/{id} | Ver detalle |
-| PUT | /admin/orders/{id}/status | Avanzar estado |
-
-Requieren ADMIN; PUT necesita CSRF.
-
-~~~json
-{ "status": "PREPARING" }
-~~~
-
-La secuencia es PAID → PREPARING → SHIPPED → DELIVERED. Esta ruta no confirma pagos pendientes.
-
-## Anuncios
-
-| Método | Ruta | Uso |
-|---|---|---|
-| GET | /popups/active | Consultar anuncio público; 204 si no hay |
-| GET | /admin/popups | Listar anuncios |
-| POST | /admin/popups | Crear desactivado |
-| PUT | /admin/popups/{id} | Editar |
-| PUT | /admin/popups/{id}/active | Activar o desactivar |
-| DELETE | /admin/popups/{id} | Eliminar |
-| POST | /admin/popups/examples | Crear ejemplos que falten |
-
-Las rutas /admin requieren ADMIN y CSRF si modifican datos.
-
-~~~json
+```json
 {
-  "title": "10 % DE BIENVENIDA",
-  "text": "Gracias por descubrir Equisibé.",
-  "promoCode": "EQUISIBE10"
+  "clientRequestId": "11111111-1111-4111-8111-111111111111",
+  "type": "WITHDRAWAL",
+  "note": "Solicito la devolución de esta unidad.",
+  "items": [{"lineIndex": 0, "quantity": 1}]
 }
-~~~
+```
 
-El código puede estar vacío. Si se indica, debe existir y estar activo. Los anuncios de esta versión no tienen imágenes.
+El UUID representa una solicitud lógica: generar uno nuevo para una solicitud distinta y conservarlo en un reintento de la misma. Reutilizarlo con otros datos causa conflicto. lineIndex empieza en cero sobre las líneas del pedido; quantity debe ser positiva y no superar las unidades aún disponibles. Solo se admite WITHDRAWAL y pedidos con pago confirmado; las cantidades de solicitudes no rechazadas se tienen en cuenta. note admite hasta 2000 caracteres.
 
-## Cierre de Tienda
+### Administración
 
-| Método | Ruta | Uso |
-|---|---|---|
-| GET | /shop/status | Estado público de Tienda |
-| PUT | /admin/shop/settings | Guardar configuración; ADMIN y CSRF |
+```json
+{"status": "PREPARING"}
+```
 
-~~~json
-{
-  "closed": true,
-  "title": "Estamos preparando la próxima colección",
-  "text": "Volvemos pronto.",
-  "countdownEnabled": true,
-  "countdownTarget": "2026-12-01T09:00:00Z"
-}
-~~~
+Para PUT /api/admin/orders/{orderId}/status. Deben seguirse las transiciones del modelo.
 
-La fecha es ilustrativa. Se envía en formato ISO 8601. Sin cuenta atrás: countdownEnabled: false y countdownTarget: null.
+```json
+{"status": "CLOSED", "note": "Solicitud resuelta con el cliente."}
+```
 
-La respuesta incluye serverNow para calcular el tiempo restante. Llegar a cero no abre la tienda.
+Para PUT /api/admin/returns/{id}/status. CLOSED y REJECTED exigen explicación y solo se aceptan desde el estado permitido.
 
-## Avisos de Stripe
+```json
+{"title": "Promoción del taller", "text": "Consulta nuestra promoción.", "promoCode": "EQUISIBE10"}
+```
 
-POST /payments/stripe/webhook recibe el contenido original y la cabecera Stripe-Signature. Devuelve 204 cuando el evento se acepta.
+Para crear/editar un popup. title obligatorio hasta 120 caracteres; text obligatorio hasta 2000; promoCode opcional hasta 40. La activación se gestiona por su endpoint específico.
 
-Se procesan checkout.session.completed y checkout.session.async_payment_succeeded cuando el pago está confirmado. Se comprueban firma, entorno de prueba, pedido, sesión, importe y moneda.
+Las DTO de producto recogen name, description, price, imageUrl y category. Stock y rebaja tienen endpoints separados. Para subir una imagen usar /api/admin/product-images con el campo file, no un JSON de bytes.
 
-## Códigos de respuesta habituales
+### Recuperación de contraseña
 
-| Código | Significado |
-|---|---|
-| 200 | Consulta o actualización correcta |
-| 201 | Recurso creado |
-| 204 | Operación correcta sin cuerpo de respuesta |
-| 400 | Datos incorrectos, código no válido o firma inválida |
-| 401 / 403 | Problema de sesión, permisos o CSRF |
-| 404 | Recurso no encontrado o no accesible |
-| 409 | Estado incompatible o conflicto |
-| 413 | Archivo o petición demasiado grande |
-| 503 | Tienda cerrada o webhook sin configurar, según la ruta |
+```json
+{"email": "cliente@example.test"}
+```
 
-El cuerpo de los errores depende de Spring. No se debe asumir que siempre devuelve el mensaje interno.
+POST /api/auth/forgot-password da una respuesta genérica. POST /api/auth/reset-password utiliza token y password: token de 43 caracteres base64url y contraseña entre 8 y 64 caracteres.
+
+## Errores y reglas
+
+400: datos inválidos o promoción no disponible; 401: sesión necesaria; 403: permiso/CSRF; 404: recurso inexistente/no accesible según operación; 409: conflicto de cantidad, versión o estado; 503: tienda cerrada o servicio no disponible según operación. No depender únicamente del texto del mensaje.
+
+Los DTO y validaciones de src/main/java/com/equisibe/dto y los records de los controladores son la referencia detallada de campos. Esta página enumera las rutas implementadas, no afirma disponer de un servidor OpenAPI/Swagger.

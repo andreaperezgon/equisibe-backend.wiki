@@ -1,24 +1,31 @@
-# Equisibé · Wiki del backend
+# Equisibé · Documentación del backend
 
-Esta wiki explica la parte del servidor: cómo arrancarla, cómo está organizado el código, qué datos guarda y qué operaciones ofrece.
+Revisión del **28 de octubre de 2026** sobre el código local de las ramas de desarrollo. No se afirma que los cambios estén integrados en main o publicados en GitHub.
 
-Código revisado en main, commit 2fde7f6, el 19 de octubre de 2026. Las comprobaciones de Git local muestran main y origin/main en el mismo commit.
+La entrega funcional local se da por finalizada. Esta documentación describe el funcionamiento implementado, cómo arrancarlo y la evidencia de las pruebas. Publicación en internet y configuración de servicios reales son una fase posterior.
 
 ## Índice
 
 1. [Descripción y tecnologías](01-Descripcion-y-tecnologias)
 2. [Instalación y arranque](02-Instalacion-y-arranque)
-3. [Estructura y base de datos](03-Estructura-y-datos)
-4. [API: rutas del servidor](04-API)
+3. [Estructura y datos](03-Estructura-y-datos)
+4. [API del backend](04-API)
 5. [Seguridad y configuración](05-Seguridad-y-configuracion)
-6. [Pruebas](06-Pruebas)
-7. [Mantenimiento y pendientes](07-Mantenimiento-y-pendientes)
-8. [Organización del trabajo en Jira](08-Jira)
+6. [Pruebas y cobertura](06-Pruebas)
+7. [Mantenimiento y cierre](07-Mantenimiento-y-pendientes)
+8. [Organización en Jira](08-Jira)
+9. [Diagramas Mermaid](09-Diagramas)
 
-## Enlaces
+## Calidad comprobada
 
-- [Código del backend](https://github.com/andreaperezgon/equisibe-backend)
-- [Wiki del frontend](https://github.com/andreaperezgon/equisibe-frontend/wiki)
-- [Proyecto de Jira](https://andreaperezgon.atlassian.net/jira/software/projects/EQ/boards/103/backlog)
+Último resultado completo del 28/10: **411/411 pruebas, 100 % pasadas**, sin fallos, errores ni omitidas. JaCoCo: **96,41 % de líneas y 86,93 % de ramas**.
 
-Las explicaciones están en español y pensadas para entender el proyecto paso a paso. Los nombres de clases, rutas y comandos se mantienen como aparecen en el código.
+**22/22 escenarios E2E comprobados entre ejecuciones**, no en una sola pasada final. Véase la página de pruebas para la fecha y el alcance de cada resultado; el porcentaje de pruebas pasadas no equivale a cobertura.
+
+## Repositorios y seguimiento
+
+- [Frontend](https://github.com/andreaperezgon/equisibe-frontend) · [Wiki](https://github.com/andreaperezgon/equisibe-frontend/wiki)
+- [Backend](https://github.com/andreaperezgon/equisibe-backend) · [Wiki](https://github.com/andreaperezgon/equisibe-backend/wiki)
+- [Jira](https://andreaperezgon.atlassian.net/jira/software/projects/EQ/boards/103/backlog)
+
+Las wikis y las ramas tienen publicación separada. Estos archivos se preparan localmente y no implican un commit, push o merge.

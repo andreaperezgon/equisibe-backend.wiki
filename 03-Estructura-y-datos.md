@@ -1,78 +1,41 @@
-# Estructura y base de datos
+# Estructura y datos
 
-[Volver al índice](Home)
+## Organización por capas
 
-## Organización del código
-
-| Carpeta | Responsabilidad |
+| Paquete | Responsabilidad |
 |---|---|
-| controller | Recibir peticiones HTTP y devolver respuestas |
-| dto | Definir los datos de entrada y salida |
-| service | Aplicar las reglas de negocio |
-| repository | Consultar y guardar datos |
-| model | Representar entidades y relaciones |
-| config | Configurar seguridad, Stripe, CORS y otras funciones |
+| controller | Endpoints, entrada/salida HTTP y validación de peticiones |
+| dto | Contratos de peticiones y respuestas, sin exponer contraseñas |
+| service | Reglas, cálculos, autorización por propietario y transacciones |
+| repository | Consultas JPA y bloqueos necesarios |
+| model | Entidades, valores y reglas de estado |
+| security | Identidad, versión de credenciales y flujo de Google |
+| config | Seguridad, CORS, servicios externos y datos de ejemplo |
+| exception | Traducción de errores |
 
-Un DTO transporta datos entre la API y quien la utiliza. Una entidad representa datos guardados mediante JPA.
-
-La separación no es idéntica en todas las funciones: ShopSettingsController también actualiza la configuración y ProductImageController gestiona los archivos.
+Controlador → servicio → repositorio → base de datos. Los DTO separan los objetos persistentes de la API. Las pruebas están en src/test/java y sus propiedades en src/test/resources.
 
 ## Datos principales
 
-| Modelo | Información |
+| Modelo | Persistencia y función |
 |---|---|
-| User | Nombre, correo, contraseña codificada, rol y estado |
-| ShippingAddress | Dirección de un usuario |
-| Product | Prenda, precios, imagen, categoría y estado |
-| Stock por talla | Mapa de cantidades por talla del producto |
-| Favorite | Relación única entre usuario y producto |
-| Order | Cliente, dirección copiada, líneas, fecha, estado e importes |
-| OrderItem | Copia de la prenda, talla, cantidad y precio comprado |
-| OrderPayment | Preparación y sesión del pago |
-| PromotionalCode | Código, porcentaje y estado |
-| PromotionalPopup | Título, texto, código, estado y fecha |
-| ShopSettings | Cierre de Tienda y cuenta atrás; registro con id 1 |
-| Contact | Mensaje enviado desde contacto |
+| User | users: correo, contraseña codificada, rol, estado, credentialVersion y googleSubject |
+| Product | products y product_size_stock: datos, precio/rebaja y existencias por talla |
+| Favorite | favorites: usuario/producto, sin duplicados por pareja |
+| ShippingAddress | shipping_addresses: pertenece a un usuario |
+| Order | orders: propietario, estado, importes y copia de dirección |
+| OrderItem | Colección de valores en order_items: copia de nombre, talla, cantidad y precio |
+| OrderPayment | order_payments: sesión Stripe, idempotencia y estado de reserva |
+| ReturnRequest | return_requests: pedido, identificador de petición, motivo y respuesta/estado |
+| ReturnItem | Colección en return_request_items: índice de línea y cantidad |
+| PasswordResetToken | password_reset_tokens: hash del token, usuario y caducidad |
+| PromotionalCode | promotional_codes: código, porcentaje y habilitación |
+| PromotionalPopup | promotional_popups: contenido, código asociado y activación |
+| ShopSettings | shop_settings: apertura/cierre, texto y cuenta atrás |
+| Contact | Registro de la consulta y datos necesarios para atenderla |
 
-OrderItem y el stock son colecciones de valores asociadas a otros modelos. Las imágenes están en archivos: la base guarda su dirección.
+OrderItem, ReturnItem y OrderShippingAddress son valores embebidos, no entidades independientes con repositorio. productId en OrderItem es un identificador de la copia del pedido, no una relación JPA ManyToOne con Product. El vínculo de un popup con el código también se guarda como texto.
 
-## Flujo de compra
+Editar un producto o dirección no altera las copias de un pedido anterior. OrderPayment se vincula uno a uno con el pedido. Campos de versión y bloqueos protegen operaciones concurrentes donde se han implementado.
 
-1. Comprobar la dirección, las prendas y sus cantidades.
-2. Calcular los precios y el código promocional, si existe.
-3. Crear un pedido PENDING_PAYMENT con los datos comprobados.
-4. Preparar la sesión de Stripe con ese importe.
-5. Recibir el webhook de pago.
-6. Comprobar firma, entorno, sesión, pedido, importe y moneda.
-7. Marcar PAID y permitir la gestión posterior.
-
-Volver desde Stripe no confirma por sí solo el pago.
-
-~~~mermaid
-stateDiagram-v2
-    [*] --> PENDING_PAYMENT
-    PENDING_PAYMENT --> PAID: pago confirmado
-    PAID --> PREPARING: preparación
-    PREPARING --> SHIPPED: envío
-    SHIPPED --> DELIVERED: entrega
-~~~
-
-El panel permite avanzar sin saltos ni retrocesos. Repetir el mismo estado no vuelve a hacer el cambio. CANCELLED y EXPIRED existen en el código, pero su gestión completa no está implementada.
-
-Los pedidos guardan una copia de la dirección y las prendas. Cambiar después el catálogo no modifica lo que se registró en ellos.
-
-## Reglas de precios
-
-- El precio efectivo usa la rebaja cuando es válida.
-- EQUISIBE10 y EQUISIBE20 descuentan respectivamente 10 % y 20 %.
-- Se usa un código por pedido, sobre el precio efectivo de las prendas.
-- El envío no se descuenta.
-- Cada precio unitario se redondea a céntimos antes de sumar.
-- El envío cuesta 3,95 € y es gratuito desde 80 € de subtotal tras descuento.
-- El pedido guarda el importe que después se utiliza para Stripe.
-
-## Stock y cambios simultáneos
-
-Se comprueba el stock, pero todavía no hay reserva ni reducción automática al pagar.
-
-Hay controles de versión en Order y PromotionalPopup y bloqueos en algunas operaciones de pagos, favoritos y estados. Sirven para evitar cambios incompatibles al trabajar varias peticiones a la vez. No significa que todo el catálogo esté protegido frente a cualquier cambio simultáneo.
+Las fotos son archivos: la base conserva sus URL. La cesta se guarda en localStorage del frontend, sin tabla de cesta ni sincronización entre dispositivos. [Diagrama de datos](09-Diagramas).

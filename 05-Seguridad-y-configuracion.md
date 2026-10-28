@@ -1,75 +1,52 @@
 # Seguridad y configuración
 
-[Volver al índice](Home)
+## Identidad y permisos
 
-## Seguridad utilizada
+Sesiones HTTP con JSESSIONID y contraseñas BCrypt mediante PasswordEncoder. No se utiliza JWT. El login cambia la sesión cuando corresponde, guarda el contexto y renueva CSRF; logout invalida sesión y cookie. CredentialVersionFilter comprueba la vigencia de credenciales, también después de un cambio de contraseña.
 
-- Las contraseñas se guardan codificadas mediante PasswordEncoder, no en texto plano.
-- La cuenta se reconoce mediante una sesión.
-- Los roles separan cliente y administrador.
-- El servidor protege las rutas administrativas y comprueba la propiedad de los datos privados.
-- Las operaciones que cambian datos requieren un token CSRF.
-- El webhook verifica la firma de Stripe antes de confirmar el pago.
-- El servidor calcula los precios: no acepta como definitivo el importe del navegador.
+Las rutas /api/admin/** requieren ADMIN. La cuenta autenticada solo puede consultar/modificar sus pedidos, direcciones, favoritos y devoluciones. Ocultar un botón no concede ni sustituye permisos.
 
-Al iniciar sesión se cambia el identificador de una sesión existente y se invalida el token CSRF anterior. Cerrar sesión invalida la sesión y elimina su cookie.
+Las operaciones de escritura requieren CSRF, incluso en formularios públicos. El webhook de Stripe se excluye de CSRF porque valida la firma Stripe-Signature con su secreto. CORS está configurado para http://localhost:5173 con credenciales; revisar origen/cookies antes de publicar.
 
-Las comprobaciones de Vue Router ayudan a organizar la navegación. La protección real también debe existir en el backend.
+## Google y recuperación
 
-## CORS
+Google utiliza OAuth2/OIDC con scopes openid,email,profile. El perfil google configura cliente y callback. GoogleAccountService resuelve la identidad del proveedor y no vincula automáticamente un correo local ya existente. GoogleLoginHandler crea la sesión local y actualmente redirige a localhost:5173/account.
 
-CORS indica desde qué origen puede hacer peticiones el navegador. El origen permitido actual es http://localhost:5173.
-
-Se admiten GET, POST, PUT, DELETE y OPTIONS, las cabeceras Content-Type y X-CSRF-TOKEN, y el envío de credenciales.
-
-Cambiar el puerto o dominio exige revisar esta configuración.
+La recuperación genera un token aleatorio, guarda su hash y caduca a los 30 minutos. El cambio valida el token, lo consume y cambia la versión de credenciales. La respuesta al solicitar recuperación evita revelar si existe el correo. El servicio limita solicitudes repetidas dentro del proceso; esto no se presenta como protección distribuida de producción.
 
 ## Variables y propiedades
 
-| Nombre | Para qué sirve |
+| Nombre | Uso |
 |---|---|
-| STRIPE_SECRET_KEY | Clave de pruebas para preparar pagos |
-| STRIPE_WEBHOOK_SECRET | Secreto para verificar los avisos de Stripe |
-| app.frontend-url | Dirección a la que se vuelve tras Stripe; por defecto localhost:5173 |
-| app.product-images-directory | Carpeta de imágenes; por defecto uploads/products |
-| app.seed-products | Activa los productos de ejemplo si no hay ninguno |
-| spring.datasource.* | Conexión con la base de datos |
-| spring.jpa.hibernate.ddl-auto | Cómo gestiona Hibernate el esquema; actualmente update en desarrollo |
-| spring.servlet.multipart.max-file-size | Máximo de imagen: 10 MB |
-| spring.servlet.multipart.max-request-size | Máximo de la petición de subida: 11 MB |
+| MAIL_USERNAME / MAIL_PASSWORD | Cuenta SMTP y contraseña de aplicación |
+| APP_MAIL_ENABLED | Habilita envío de correo; false por defecto |
+| CONTACT_RECIPIENT | Destino de Contacto; por defecto equisibe@gmail.com |
+| PASSWORD_RESET_BASE_URL | URL del formulario con token; por defecto localhost:5173/reset-password |
+| GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET | Cliente OAuth, solo backend |
+| GOOGLE_REDIRECT_URI | Callback, por defecto localhost:8080/login/oauth2/code/google |
+| STRIPE_SECRET_KEY | Clave de pruebas sk_test_ |
+| STRIPE_WEBHOOK_SECRET | Verificación de los eventos |
+| STOCK_RECONCILIATION_ENABLED | Habilita reconciliación programada fuera de test |
+| app.frontend-url | Retorno de Stripe; por defecto localhost:5173 |
+| app.product-images-directory | Carpeta de subida; por defecto uploads/products |
+| app.seed-products | Activa catálogo de ejemplo cuando está vacío |
+| spring.datasource.* | Conexión con la base |
+| spring.jpa.hibernate.ddl-auto | update en desarrollo; create-drop en pruebas |
+| spring.servlet.multipart.max-file-size | 10 MB |
+| spring.servlet.multipart.max-request-size | 11 MB |
 
-Las propiedades de Spring pueden tener equivalente de entorno, como APP_FRONTEND_URL.
+Spring permite equivalentes de entorno para sus propiedades, como APP_FRONTEND_URL. Google requiere el perfil google además de sus variables. Las URL locales no están totalmente centralizadas: cambiar solo una variable no prepara el despliegue.
 
-El frontend todavía contiene direcciones fijas a localhost. No hay una configuración de despliegue única que cambie todas las direcciones.
+SMTP utiliza smtp.gmail.com:587, autenticación y STARTTLS, con tiempos de espera. No enviar la contraseña normal de Google al frontend.
 
-## Subida de imágenes
+## Imágenes
 
-Solo puede subir imágenes una cuenta ADMIN. Se comprueban tamaño, formato real y dimensiones, y se guarda una nueva versión con nombre aleatorio UUID.
+Subida solo ADMIN. JPG/PNG de hasta 10 MB y 16 megapíxeles, validando el contenido real y dimensiones. Se guarda un archivo con nombre aleatorio; GET de la imagen es público. Las fotos necesitan copia de seguridad y persistencia separadas. No hay limpieza automática completa de archivos antiguos/huérfanos.
 
-Se admiten JPG y PNG de hasta 10 MB y 16 megapíxeles. HEIC no está admitido.
+## Pago y negocio
 
-La lectura de imágenes es pública. Las imágenes subidas quedan fuera de Git y necesitan conservarse por separado.
+Stripe está restringido al modo prueba; se rechazan claves/eventos de modo real. El servidor calcula los importes, reserva existencias y verifica importe, moneda, sesión y pedido al confirmar. Los reintentos deben ser idempotentes para no confirmar/liberar dos veces.
 
-Actualmente no se borran automáticamente las imágenes antiguas o que se han subido sin llegar a guardar el producto.
+Un código solo aplica si está habilitado y hay un popup activo con el mismo código. Las rebajas propias de cada producto son un mecanismo independiente.
 
-## Qué no se publica
-
-No incluir en código, commits, capturas ni wiki:
-
-- Claves reales de Stripe y secretos whsec_.
-- Contraseñas personales o de administrador.
-- Cookies, tokens o datos privados de clientes.
-- Copias de la base de datos o registros sin revisar.
-- El archivo .env.local.
-
-Esta documentación no contiene claves ni credenciales personales.
-
-## Antes de utilizarlo en producción
-
-Producción significa el entorno que utilizarían clientes reales. La configuración local actual no se presenta como preparada para ese uso.
-
-Hay que revisar HTTPS, cookies, credenciales, copias de seguridad, límites de peticiones, actualizaciones simultáneas y migraciones de base de datos.
-
-Una migración es un cambio controlado y versionado del esquema de la base. La configuración update de desarrollo no sustituye ese trabajo.
-
-Stripe solo está preparado para pruebas: el código exige una clave sk_test_ y rechaza eventos de modo real.
+Nunca publicar .env.local, claves, contraseñas, cookies, tokens ni datos de clientes.

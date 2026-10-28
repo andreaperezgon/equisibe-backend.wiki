@@ -1,90 +1,63 @@
 # Instalación y arranque
 
-[Volver al índice](Home)
-
 ## Requisitos
 
-Git, Java 21, Maven y Docker con Docker Compose. Para probar pagos también se necesita Stripe CLI y acceso al entorno de prueba correspondiente.
+Git, Java 21, Maven y Docker/Compose para MySQL. Stripe CLI solo es necesario para el circuito de pagos de prueba. Entrar en la carpeta que contiene pom.xml; en la instalación actual:
 
-Comprueba las instalaciones:
-
-~~~bash
+```bash
+cd "/c/Users/usuario/Documents/EQUISIBÉ/equisibe-backend/equisibe-backend"
 java -version
 mvn -version
-docker compose version
-stripe version
-~~~
-
-## Descargar el código
-
-~~~bash
-git clone https://github.com/andreaperezgon/equisibe-backend.git
-cd equisibe-backend
-~~~
-
-Actualmente el trabajo documentado está integrado en main. En una instalación ya existente, asegúrate de entrar en la carpeta que contiene pom.xml: puede haber una carpeta interior con el mismo nombre.
-
-## Preparar MySQL
-
-Con Docker abierto, desde la carpeta del backend:
-
-~~~bash
 docker compose up -d mysql
-~~~
+```
 
-compose.yaml define MySQL 8.4 y la base equisibe en el puerto 3306. El volumen equisibe_mysql_data conserva los datos entre reinicios.
+Compose utiliza MySQL 8.4, puerto 3306, base equisibe y volumen equisibe_mysql_data. Las credenciales incluidas son de desarrollo. No usar docker compose down -v si se quieren conservar los datos.
 
-Las credenciales del archivo son de desarrollo. No deben reutilizarse sin revisar en producción.
+## Variables de la terminal
 
-Spring Boot también incorpora integración con Docker Compose; mantén Docker disponible al arrancar.
+Spring no importa automáticamente .env.local en esta configuración. Si el archivo local ya contiene asignaciones válidas de shell y se ha revisado, puede cargarse en Git Bash:
 
-## Terminal de Stripe
+```bash
+set -a
+source .env.local
+set +a
+```
 
-Solo es necesaria para comprobar pagos:
+Solo cargar archivos propios de confianza: source ejecuta su contenido. Otra opción es exportar las variables individualmente. No publicar el archivo ni sus valores. En [Seguridad y configuración](05-Seguridad-y-configuracion) se enumeran los nombres.
 
-~~~bash
+## Arranque habitual
+
+```bash
+mvn spring-boot:run
+```
+
+Con las credenciales OAuth preparadas, para habilitar Google:
+
+```bash
+mvn spring-boot:run -Dspring-boot.run.profiles=google
+```
+
+Esperar a Started EquisibeBackendApplication. La API escucha en http://localhost:8080. Ctrl+C detiene el proceso. El frontend se arranca por separado en localhost:5173. El wrapper mvnw/mvnw.cmd también está disponible.
+
+## Stripe de prueba
+
+En otra terminal:
+
+```bash
 stripe login
-stripe listen --events checkout.session.completed,checkout.session.async_payment_succeeded --forward-to localhost:8080/api/payments/stripe/webhook
-~~~
+stripe listen --events checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.expired --forward-to localhost:8080/api/payments/stripe/webhook
+```
 
-Espera a Ready y deja la terminal abierta. El comando muestra un secreto que empieza por whsec_. Ese valor permite comprobar los avisos de pago.
+Configurar STRIPE_SECRET_KEY con una clave sk_test_ y STRIPE_WEBHOOK_SECRET con el whsec_ del listener. Son valores distintos. Si cambia el secreto del listener, actualizarlo y reiniciar el backend.
 
-## Terminal del backend
+Sin acceso a Stripe, la navegación puede funcionar pero el pago/reconciliación puede informar que no está disponible. Las pruebas automáticas test/e2e no necesitan un listener ni claves reales.
 
-Desde la carpeta con pom.xml, ejecuta en Git Bash:
+## Compilar y probar
 
-~~~bash
-read -r -s -p "Pega la clave secreta de prueba y pulsa Enter: " STRIPE_SECRET_KEY
-echo
-export STRIPE_SECRET_KEY
+```bash
+mvn -DskipTests compile
+mvn test
+mvn -Pcoverage clean verify
+```
 
-read -r -s -p "Pega el secreto whsec del listener y pulsa Enter: " STRIPE_WEBHOOK_SECRET
-echo
-export STRIPE_WEBHOOK_SECRET
-
-MAVEN_OPTS="-Xmx256m" mvn spring-boot:run -Dspring-boot.run.jvmArguments="-Xmx512m"
-~~~
-
-La clave sk_test_ permite preparar pagos. El secreto whsec_ comprueba los avisos. Son valores distintos y deben corresponder al mismo entorno de Stripe.
-
-Espera a Started EquisibeBackendApplication. El servidor estará en http://localhost:8080. El frontend se arranca siguiendo su propia wiki.
-
-Las opciones Xmx limitan la memoria. Las variables exportadas pertenecen a esa terminal: una nueva terminal no las recibe automáticamente.
-
-La configuración revisada no carga .env.local automáticamente. Tener una clave escrita en ese archivo no garantiza que el proceso la reciba.
-
-## Datos de ejemplo
-
-El catálogo de ejemplo se carga únicamente con app.seed-products=true y cuando no hay productos. Se puede usar la variable APP_SEED_PRODUCTS=true al arrancar.
-
-EQUISIBE10 y EQUISIBE20 se crean al arrancar si faltan. Los anuncios de ejemplo se crean desde el panel y empiezan desactivados.
-
-## Reiniciar
-
-Ctrl+C detiene el proceso de la terminal. Para un arranque limpio:
-
-~~~bash
-MAVEN_OPTS="-Xmx256m" mvn clean spring-boot:run -Dspring-boot.run.jvmArguments="-Xmx512m"
-~~~
-
-Si Stripe pierde la autorización, repite stripe login y el listener. Si cambia su secreto whsec_, actualiza la variable y reinicia el backend.
+El último comando ejecuta pruebas y genera target/site/jacoco/index.html. clean elimina resultados anteriores; esperar a que termine un proceso antes de iniciar otro sobre el mismo target.
